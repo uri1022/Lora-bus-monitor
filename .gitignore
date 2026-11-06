@@ -1,14 +1,20 @@
-# 运行日志（不纳入版本管理）
-LoraLog/
-
-# Python 缓存
-__pycache__/
-*.py[cod]
-*.pyo
-
-# 虚拟环境
-.venv/
-venv/
+# Qt 构建产物
+build/
+bin/
+debug/
+release/
+*.exe
+*.dll
+*.obj
+*.pdb
+*.ilk
+moc_*.cpp
+qrc_*.cpp
+ui_*.h
+Makefile*
+*.pro.user
+*.pro.user.*
+.qmake.stash
 
 # 编辑器
 .idea/
