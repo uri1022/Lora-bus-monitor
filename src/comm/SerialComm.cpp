@@ -42,7 +42,7 @@ bool SerialComm::open(const Settings &settings)
         close();
 
     if (settings.portName.isEmpty()) {
-        reportError(QStringLiteral("未选择串口"));
+        reportError(QString::fromUtf8("未选择串口"));
         return false;
     }
 
@@ -50,13 +50,13 @@ bool SerialComm::open(const Settings &settings)
     applySettings(settings);
 
     if (!m_port->open(QIODevice::ReadWrite)) {
-        reportError(QStringLiteral("打开串口 %1 失败：%2")
+        reportError(QString::fromUtf8("打开串口 %1 失败：%2")
                         .arg(settings.portName, m_port->errorString()));
         return false;
     }
 
     m_port->clear(QSerialPort::AllDirections);
-    emit statusChanged(QStringLiteral("串口已打开：%1 @ %2")
+    emit statusChanged(QString::fromUtf8("串口已打开：%1 @ %2")
                            .arg(settings.portName)
                            .arg(settings.baudRate));
     return true;
@@ -69,7 +69,7 @@ void SerialComm::close()
 
     const QString name = m_port->portName();
     m_port->close();
-    emit statusChanged(QStringLiteral("串口已关闭：%1").arg(name));
+    emit statusChanged(QString::fromUtf8("串口已关闭：%1").arg(name));
 }
 
 bool SerialComm::isOpen() const
@@ -90,13 +90,13 @@ QString SerialComm::lastError() const
 bool SerialComm::sendData(const QByteArray &data)
 {
     if (!m_port->isOpen()) {
-        reportError(QStringLiteral("串口未打开，无法发送数据"));
+        reportError(QString::fromUtf8("串口未打开，无法发送数据"));
         return false;
     }
 
     const qint64 written = m_port->write(data);
     if (written != data.size()) {
-        reportError(QStringLiteral("串口发送失败：%1").arg(m_port->errorString()));
+        reportError(QString::fromUtf8("串口发送失败：%1").arg(m_port->errorString()));
         return false;
     }
     return true;
@@ -124,7 +124,7 @@ void SerialComm::onSerialError(QSerialPort::SerialPortError error)
     if (error == QSerialPort::NoError)
         return;
 
-    reportError(QStringLiteral("串口异常：%1").arg(m_port->errorString()));
+    reportError(QString::fromUtf8("串口异常：%1").arg(m_port->errorString()));
 
     // 设备被拔出等资源类错误：主动关闭，等待上层重连
     if (error == QSerialPort::ResourceError || error == QSerialPort::DeviceNotFoundError)

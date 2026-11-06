@@ -1,4 +1,4 @@
-#ifndef SERIALCOMM_H
+﻿#ifndef SERIALCOMM_H
 #define SERIALCOMM_H
 
 #include <QObject>

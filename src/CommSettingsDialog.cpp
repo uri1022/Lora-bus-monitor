@@ -12,7 +12,7 @@ CommSettingsDialog::CommSettingsDialog(QWidget *parent)
     , m_portCombo(new QComboBox(this))
     , m_baudCombo(new QComboBox(this))
 {
-    setWindowTitle(QStringLiteral("通信设置"));
+    setWindowTitle(QString::fromUtf8("通信设置"));
     setModal(true);
 
     auto *mainLayout = new QVBoxLayout(this);
@@ -22,19 +22,19 @@ CommSettingsDialog::CommSettingsDialog(QWidget *parent)
     m_portCombo->setEditable(true);
     m_portCombo->setMinimumWidth(220);
 
-    auto *refreshButton = new QPushButton(QStringLiteral("刷新"), this);
+    auto *refreshButton = new QPushButton(QString::fromUtf8("刷新"), this);
     auto *portLayout = new QHBoxLayout();
     portLayout->addWidget(m_portCombo, 1);
     portLayout->addWidget(refreshButton);
-    formLayout->addRow(QStringLiteral("串口："), portLayout);
+    formLayout->addRow(QString::fromUtf8("串口："), portLayout);
 
     // 波特率
-    m_baudCombo->addItems({QStringLiteral("115200"), QStringLiteral("9600"),
-                           QStringLiteral("19200"), QStringLiteral("38400"),
-                           QStringLiteral("57600"), QStringLiteral("230400"),
-                           QStringLiteral("460800"), QStringLiteral("921600")});
-    m_baudCombo->setCurrentText(QStringLiteral("115200"));
-    formLayout->addRow(QStringLiteral("波特率："), m_baudCombo);
+    m_baudCombo->addItems({QString::fromUtf8("115200"), QString::fromUtf8("9600"),
+                           QString::fromUtf8("19200"), QString::fromUtf8("38400"),
+                           QString::fromUtf8("57600"), QString::fromUtf8("230400"),
+                           QString::fromUtf8("460800"), QString::fromUtf8("921600")});
+    m_baudCombo->setCurrentText(QString::fromUtf8("115200"));
+    formLayout->addRow(QString::fromUtf8("波特率："), m_baudCombo);
 
     mainLayout->addLayout(formLayout);
 
@@ -88,12 +88,12 @@ void CommSettingsDialog::refreshPorts()
         const QString desc = SerialComm::portDescription(name);
         const QString text = desc.isEmpty()
                                  ? name
-                                 : QStringLiteral("%1 (%2)").arg(name, desc);
+                                 : QString::fromUtf8("%1 (%2)").arg(name, desc);
         m_portCombo->addItem(text, name);
     }
 
     if (ports.isEmpty())
-        m_portCombo->addItem(QStringLiteral("无可用串口"), QString());
+        m_portCombo->addItem(QString::fromUtf8("无可用串口"), QString());
 
     // 尽量保持原选择
     const int index = m_portCombo->findData(current);

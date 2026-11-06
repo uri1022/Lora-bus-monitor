@@ -1,4 +1,4 @@
-#ifndef MAINWINDOW_H
+﻿#ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
 #include <QMainWindow>
@@ -8,6 +8,7 @@
 class QLabel;
 class QPushButton;
 class QTabWidget;
+class QTableWidget;
 
 /**
  * 主窗口骨架。
@@ -30,17 +31,26 @@ private slots:
 
 private:
     void setupUi();
+    void setupTables();
     void updateCommState();
+
+    // 追加一条全量收发记录
+    void appendRawLog(const QString &direction, const QByteArray &data);
+    static QString toHex(const QByteArray &data);
 
     // 通信
     SerialComm *m_serial;
     SerialComm::Settings m_serialSettings;
 
     // 界面控件
-    QTabWidget *m_tabWidget;      // 电梯 / 机器人 / 告警 / 全量日志
-    QPushButton *m_commButton;    // 通信设置
-    QPushButton *m_openButton;    // 打开 / 关闭串口
-    QLabel *m_statusLabel;        // 底部状态栏文本
+    QTabWidget *m_tabWidget;          // 电梯 / 机器人 / 告警 / 全量日志
+    QPushButton *m_commButton;        // 通信设置
+    QPushButton *m_openButton;        // 打开 / 关闭串口
+    QLabel *m_statusLabel;            // 底部状态栏文本
+    QTableWidget *m_elevatorTable;
+    QTableWidget *m_robotTable;
+    QTableWidget *m_alertTable;
+    QTableWidget *m_rawTable;
 };
 
 #endif // MAINWINDOW_H
