@@ -7,11 +7,19 @@ TEMPLATE = app
 
 CONFIG += c++11
 
+# MSVC 默认按本地代码页(936)读取源码，统一按 UTF-8 编译，避免中文字符串乱码
+msvc: QMAKE_CXXFLAGS += /utf-8
+
 DEFINES += QT_DEPRECATED_WARNINGS
 
-# 工程暂为空，后续在此添加源文件 / 头文件 / 界面文件
-SOURCES +=
-HEADERS +=
+# 源文件 / 头文件 / 界面文件
+SOURCES += \
+    src/main.cpp \
+    src/MainWindow.cpp
+
+HEADERS += \
+    src/MainWindow.h
+
 FORMS +=
 
 # 构建输出目录
