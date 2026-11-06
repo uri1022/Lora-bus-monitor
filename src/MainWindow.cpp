@@ -1,4 +1,4 @@
-#include "MainWindow.h"
+﻿#include "MainWindow.h"
 
 #include "CommSettingsDialog.h"
 
@@ -16,8 +16,9 @@
 #include <QWidget>
 
 namespace {
-// 全量日志最多保留的行数，避免长时间运行占用过多内存
+// 单表最多保留的行数，避免长时间运行占用过多内存
 const int kMaxRawRows = 5000;
+const int kMaxDataRows = 5000;
 
 QTableWidget *createTable(QWidget *parent, const QStringList &headers)
 {
@@ -30,6 +31,19 @@ QTableWidget *createTable(QWidget *parent, const QStringList &headers)
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setAlternatingRowColors(true);
     return table;
+}
+
+void appendRow(QTableWidget *table, const QStringList &values, int maxRows)
+{
+    if (table->rowCount() >= maxRows)
+        table->removeRow(0);
+
+    const int row = table->rowCount();
+    table->insertRow(row);
+    for (int column = 0; column < values.size(); ++column)
+        table->setItem(row, column, new QTableWidgetItem(values.at(column)));
+
+    table->scrollToBottom();
 }
 } // namespace
 
@@ -87,9 +101,7 @@ void MainWindow::setupUi()
     connect(m_serial, &SerialComm::errorOccurred, this, [this](const QString &message) {
         m_statusLabel->setText(message);
     });
-    connect(m_serial, &SerialComm::dataReceived, this, [this](const QByteArray &data) {
-        appendRawLog(QString::fromUtf8("RX"), data);
-    });
+    connect(m_serial, &SerialComm::dataReceived, this, &MainWindow::handleReceivedData);
 
     updateCommState();
 }
@@ -165,30 +177,72 @@ void MainWindow::updateCommState()
 
 void MainWindow::appendRawLog(const QString &direction, const QByteArray &data)
 {
-    if (m_rawTable->rowCount() >= kMaxRawRows)
-        m_rawTable->removeRow(0);
-
-    const int row = m_rawTable->rowCount();
-    m_rawTable->insertRow(row);
-    m_rawTable->setItem(row, 0, new QTableWidgetItem(
-                                   QDateTime::currentDateTime().toString(QString::fromUtf8("yyyy-MM-dd HH:mm:ss.zzz"))));
-    m_rawTable->setItem(row, 1, new QTableWidgetItem(direction));
-    m_rawTable->setItem(row, 2, new QTableWidgetItem(QString::number(data.size())));
-    m_rawTable->setItem(row, 3, new QTableWidgetItem(toHex(data)));
-
-    m_rawTable->scrollToBottom();
+    appendRow(m_rawTable,
+              {QDateTime::currentDateTime().toString(QString::fromUtf8("yyyy-MM-dd HH:mm:ss.zzz")),
+               direction, QString::number(data.size()), Protocol::toHex(data)},
+              kMaxRawRows);
 }
 
-QString MainWindow::toHex(const QByteArray &data)
+void MainWindow::handleReceivedData(const QByteArray &data)
 {
-    QString hex;
-    hex.reserve(data.size() * 3);
-    for (int i = 0; i < data.size(); ++i) {
-        if (i > 0)
-            hex += QLatin1Char(' ');
-        hex += QString::fromUtf8("%1").arg(static_cast<quint8>(data.at(i)), 2, 16, QLatin1Char('0')).toUpper();
+    appendRawLog(QString::fromUtf8("RX"), data);
+    m_rxBuffer.append(data);
+
+    const QVector<Protocol::ParsedFrame> frames = Protocol::extractFrames(m_rxBuffer);
+    for (const Protocol::ParsedFrame &frame : frames) {
+        if (frame.type == Protocol::ParsedFrame::RobotFrame) {
+            Protocol::RobotData robot;
+            if (Protocol::parseRobotFrame(frame.raw, &robot))
+                appendRobotRow(robot);
+        } else {
+            Protocol::ElevatorData elevator;
+            if (Protocol::parseElevatorFrame(frame.raw, &elevator)) {
+                appendElevatorRow(elevator);
+                checkDoorAlert(elevator);
+            }
+        }
     }
-    return hex;
+}
+
+void MainWindow::appendElevatorRow(const Protocol::ElevatorData &data)
+{
+    appendRow(m_elevatorTable,
+              {data.timestamp, data.addr, data.floor, data.moving, data.up, data.down,
+               data.status, data.exclusive, data.doorAStatus, data.doorBStatus, data.rawData},
+              kMaxDataRows);
+}
+
+void MainWindow::appendRobotRow(const Protocol::RobotData &data)
+{
+    appendRow(m_robotTable,
+              {data.timestamp, data.addr, data.selectedFloor, data.exclusiveReq,
+               data.robotAddr, data.requestFlag,
+               data.doorAOpen ? QString::fromUtf8("是") : QString::fromUtf8("否"),
+               data.doorAClose ? QString::fromUtf8("是") : QString::fromUtf8("否"),
+               data.doorBOpen ? QString::fromUtf8("是") : QString::fromUtf8("否"),
+               data.doorBClose ? QString::fromUtf8("是") : QString::fromUtf8("否"),
+               data.rawData},
+              kMaxDataRows);
+}
+
+void MainWindow::appendAlertRow(const QString &timestamp, const QString &addr,
+                                const QString &message, const QString &rawData)
+{
+    appendRow(m_alertTable, {timestamp, addr, message, rawData}, kMaxDataRows);
+}
+
+void MainWindow::checkDoorAlert(const Protocol::ElevatorData &data)
+{
+    // A、B 门同时打开：同一地址只在进入异常状态时记录一次
+    const bool bothOpen = data.doorAOpen && data.doorBOpen;
+    if (bothOpen && !m_doorAlertActive.contains(data.addr)) {
+        m_doorAlertActive.insert(data.addr);
+        appendAlertRow(data.timestamp, data.addr,
+                       QString::fromUtf8("电梯%1 A门和B门同时打开").arg(data.addr),
+                       data.rawData);
+    } else if (!bothOpen) {
+        m_doorAlertActive.remove(data.addr);
+    }
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)

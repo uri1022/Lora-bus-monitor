@@ -1,4 +1,4 @@
-#include "CommSettingsDialog.h"
+﻿#include "CommSettingsDialog.h"
 
 #include <QComboBox>
 #include <QDialogButtonBox>

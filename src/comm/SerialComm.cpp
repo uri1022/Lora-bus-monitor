@@ -1,4 +1,4 @@
-#include "SerialComm.h"
+﻿#include "SerialComm.h"
 
 #include <QSerialPortInfo>
 

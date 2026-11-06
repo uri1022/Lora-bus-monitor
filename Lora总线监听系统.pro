@@ -17,12 +17,14 @@ SOURCES += \
     src/main.cpp \
     src/MainWindow.cpp \
     src/CommSettingsDialog.cpp \
-    src/comm/SerialComm.cpp
+    src/comm/SerialComm.cpp \
+    src/protocol/Protocol.cpp
 
 HEADERS += \
     src/MainWindow.h \
     src/CommSettingsDialog.h \
-    src/comm/SerialComm.h
+    src/comm/SerialComm.h \
+    src/protocol/Protocol.h
 
 FORMS +=
 

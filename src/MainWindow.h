@@ -2,8 +2,10 @@
 #define MAINWINDOW_H
 
 #include <QMainWindow>
+#include <QSet>
 
 #include "comm/SerialComm.h"
+#include "protocol/Protocol.h"
 
 class QLabel;
 class QPushButton;
@@ -36,11 +38,20 @@ private:
 
     // 追加一条全量收发记录
     void appendRawLog(const QString &direction, const QByteArray &data);
-    static QString toHex(const QByteArray &data);
+
+    // 接收缓冲与帧解析
+    void handleReceivedData(const QByteArray &data);
+    void appendElevatorRow(const Protocol::ElevatorData &data);
+    void appendRobotRow(const Protocol::RobotData &data);
+    void appendAlertRow(const QString &timestamp, const QString &addr,
+                        const QString &message, const QString &rawData);
+    void checkDoorAlert(const Protocol::ElevatorData &data);
 
     // 通信
     SerialComm *m_serial;
     SerialComm::Settings m_serialSettings;
+    QByteArray m_rxBuffer;                  // 串口接收缓冲
+    QSet<QString> m_doorAlertActive;        // 已告警（AB门同时开）的地址
 
     // 界面控件
     QTabWidget *m_tabWidget;          // 电梯 / 机器人 / 告警 / 全量日志
