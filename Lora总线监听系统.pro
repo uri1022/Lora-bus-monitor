@@ -16,10 +16,12 @@ DEFINES += QT_DEPRECATED_WARNINGS
 SOURCES += \
     src/main.cpp \
     src/MainWindow.cpp \
+    src/CommSettingsDialog.cpp \
     src/comm/SerialComm.cpp
 
 HEADERS += \
     src/MainWindow.h \
+    src/CommSettingsDialog.h \
     src/comm/SerialComm.h
 
 FORMS +=

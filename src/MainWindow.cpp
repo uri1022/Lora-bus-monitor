@@ -1,7 +1,11 @@
 #include "MainWindow.h"
 
+#include "CommSettingsDialog.h"
+
 #include <QCloseEvent>
+#include <QHBoxLayout>
 #include <QLabel>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QStatusBar>
 #include <QTabWidget>
@@ -10,8 +14,10 @@
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
+    , m_serial(new SerialComm(this))
     , m_tabWidget(nullptr)
     , m_commButton(nullptr)
+    , m_openButton(nullptr)
     , m_statusLabel(nullptr)
 {
     setupUi();
@@ -27,12 +33,14 @@ void MainWindow::setupUi()
     auto *central = new QWidget(this);
     auto *layout = new QVBoxLayout(central);
 
+    // 顶部：通信设置 + 打开/关闭
+    auto *toolLayout = new QHBoxLayout();
     m_commButton = new QPushButton(QStringLiteral("通信设置"), central);
-    connect(m_commButton, &QPushButton::clicked, this, [this]() {
-        if (m_statusLabel)
-            m_statusLabel->setText(QStringLiteral("通信模块待实现"));
-    });
-    layout->addWidget(m_commButton);
+    m_openButton = new QPushButton(QStringLiteral("打开串口"), central);
+    toolLayout->addWidget(m_commButton);
+    toolLayout->addWidget(m_openButton);
+    toolLayout->addStretch(1);
+    layout->addLayout(toolLayout);
 
     m_tabWidget = new QTabWidget(central);
     m_tabWidget->addTab(new QWidget(m_tabWidget), QStringLiteral("电梯数据"));
@@ -45,20 +53,66 @@ void MainWindow::setupUi()
 
     m_statusLabel = new QLabel(QStringLiteral("未连接"), this);
     statusBar()->addWidget(m_statusLabel);
+
+    connect(m_commButton, &QPushButton::clicked, this, &MainWindow::showCommSettings);
+    connect(m_openButton, &QPushButton::clicked, this, &MainWindow::toggleCommunication);
+    connect(m_serial, &SerialComm::statusChanged, m_statusLabel, &QLabel::setText);
+    connect(m_serial, &SerialComm::errorOccurred, this, [this](const QString &message) {
+        m_statusLabel->setText(message);
+    });
+
+    updateCommState();
 }
 
-void MainWindow::openCommunication()
+void MainWindow::showCommSettings()
 {
-    // TODO: 根据通信设置打开 串口 / TCP / UDP 监听
+    CommSettingsDialog dialog(this);
+    dialog.setSettings(m_serialSettings);
+
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+
+    m_serialSettings = dialog.settings();
+    if (m_serialSettings.portName.isEmpty()) {
+        m_statusLabel->setText(QStringLiteral("未选择串口"));
+        return;
+    }
+
+    m_statusLabel->setText(QStringLiteral("通信参数已保存：%1 @ %2")
+                               .arg(m_serialSettings.portName)
+                               .arg(m_serialSettings.baudRate));
 }
 
-void MainWindow::closeCommunication()
+void MainWindow::toggleCommunication()
 {
-    // TODO: 停止并释放通信线程
+    if (m_serial->isOpen()) {
+        m_serial->close();
+        updateCommState();
+        return;
+    }
+
+    // 尚未配置串口时先弹出设置对话框
+    if (m_serialSettings.portName.isEmpty()) {
+        showCommSettings();
+        if (m_serialSettings.portName.isEmpty())
+            return;
+    }
+
+    if (!m_serial->open(m_serialSettings))
+        QMessageBox::warning(this, QStringLiteral("串口打开失败"), m_serial->lastError());
+
+    updateCommState();
+}
+
+void MainWindow::updateCommState()
+{
+    m_openButton->setText(m_serial->isOpen() ? QStringLiteral("关闭串口")
+                                             : QStringLiteral("打开串口"));
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    // TODO: 关闭通信、停止测试线程
+    // TODO: 停止测试线程
+    m_serial->close();
     QMainWindow::closeEvent(event);
 }
