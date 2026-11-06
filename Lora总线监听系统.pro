@@ -1,4 +1,4 @@
-QT += core gui widgets
+QT += core gui widgets serialport
 
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
@@ -15,10 +15,12 @@ DEFINES += QT_DEPRECATED_WARNINGS
 # 源文件 / 头文件 / 界面文件
 SOURCES += \
     src/main.cpp \
-    src/MainWindow.cpp
+    src/MainWindow.cpp \
+    src/comm/SerialComm.cpp
 
 HEADERS += \
-    src/MainWindow.h
+    src/MainWindow.h \
+    src/comm/SerialComm.h
 
 FORMS +=
 
