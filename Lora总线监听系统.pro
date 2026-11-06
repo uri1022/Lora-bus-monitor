@@ -12,19 +12,25 @@ msvc: QMAKE_CXXFLAGS += /utf-8
 
 DEFINES += QT_DEPRECATED_WARNINGS
 
+INCLUDEPATH += $$PWD/src
+
 # 源文件 / 头文件 / 界面文件
 SOURCES += \
     src/main.cpp \
     src/MainWindow.cpp \
     src/CommSettingsDialog.cpp \
     src/comm/SerialComm.cpp \
-    src/protocol/Protocol.cpp
+    src/protocol/Protocol.cpp \
+    src/log/LogManager.cpp \
+    src/test/DoorTestThread.cpp
 
 HEADERS += \
     src/MainWindow.h \
     src/CommSettingsDialog.h \
     src/comm/SerialComm.h \
-    src/protocol/Protocol.h
+    src/protocol/Protocol.h \
+    src/log/LogManager.h \
+    src/test/DoorTestThread.h
 
 FORMS +=
 

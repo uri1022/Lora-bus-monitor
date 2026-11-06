@@ -15,6 +15,8 @@ class QRadioButton;
 class QSpinBox;
 class QTabWidget;
 class QTableWidget;
+class QTextEdit;
+class DoorTestThread;
 
 /**
  * 主窗口骨架。
@@ -37,11 +39,22 @@ private slots:
     void sendCommand();
     void updateSendParamVisibility();
     void onExclusiveToggled(bool checked);
+    // 开关门测试
+    void startDoorTest();
+    void stopDoorTest();
+    void onTestStatus(const QString &message);
+    void onTestCycle(int cycle);
+    void onTestFinished();
+    void onTestError(const QString &message);
+    void onTestWaitRequest(quint8 elevatorAddr, QChar doorType, bool doorOpen);
 
 private:
     void setupUi();
     void setupTables();
+    QWidget *createDoorTestTab(QWidget *parent);
     void updateCommState();
+    void handleDoorTestFrame(const Protocol::ElevatorData &data);
+    void logTestMessage(const QString &message);
 
     // 追加一条全量收发记录
     void appendRawLog(const QString &direction, const QByteArray &data);
@@ -80,6 +93,20 @@ private:
     QComboBox *m_exclusiveCombo;
     QSpinBox *m_exclusiveAddrSpin;
     QPushButton *m_sendButton;
+
+    // 开关门测试
+    DoorTestThread *m_testThread;
+    QComboBox *m_testAddrCombo;
+    QRadioButton *m_testDoorARadio;
+    QRadioButton *m_testDoorBRadio;
+    QSpinBox *m_testExclusiveSpin;
+    QSpinBox *m_testTimeoutSpin;
+    QLabel *m_testElevatorLabel;
+    QLabel *m_testStatusLabel;
+    QLabel *m_testCycleLabel;
+    QTextEdit *m_testLog;
+    QPushButton *m_testStartButton;
+    QPushButton *m_testStopButton;
 };
 
 #endif // MAINWINDOW_H

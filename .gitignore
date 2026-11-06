@@ -19,3 +19,6 @@ Makefile*
 # 编辑器
 .idea/
 .vscode/
+
+# 运行日志
+LoraLog/

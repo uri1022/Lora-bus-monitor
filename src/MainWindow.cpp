@@ -1,12 +1,15 @@
 ﻿#include "MainWindow.h"
 
 #include "CommSettingsDialog.h"
+#include "log/LogManager.h"
+#include "test/DoorTestThread.h"
 
 #include <QButtonGroup>
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QDateTime>
+#include <QFormLayout>
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -19,6 +22,7 @@
 #include <QStatusBar>
 #include <QTabWidget>
 #include <QTableWidget>
+#include <QTextEdit>
 #include <QVBoxLayout>
 #include <QWidget>
 
@@ -74,6 +78,18 @@ MainWindow::MainWindow(QWidget *parent)
     , m_exclusiveCombo(nullptr)
     , m_exclusiveAddrSpin(nullptr)
     , m_sendButton(nullptr)
+    , m_testThread(nullptr)
+    , m_testAddrCombo(nullptr)
+    , m_testDoorARadio(nullptr)
+    , m_testDoorBRadio(nullptr)
+    , m_testExclusiveSpin(nullptr)
+    , m_testTimeoutSpin(nullptr)
+    , m_testElevatorLabel(nullptr)
+    , m_testStatusLabel(nullptr)
+    , m_testCycleLabel(nullptr)
+    , m_testLog(nullptr)
+    , m_testStartButton(nullptr)
+    , m_testStopButton(nullptr)
 {
     setupUi();
 }
@@ -158,6 +174,7 @@ void MainWindow::setupUi()
     m_tabWidget->addTab(m_robotTable, QString::fromUtf8("机器人数据"));
     m_tabWidget->addTab(m_alertTable, QString::fromUtf8("告警"));
     m_tabWidget->addTab(m_rawTable, QString::fromUtf8("全量日志"));
+    m_tabWidget->addTab(createDoorTestTab(m_tabWidget), QString::fromUtf8("开关门测试"));
     layout->addWidget(m_tabWidget);
 
     setCentralWidget(central);
@@ -203,6 +220,84 @@ void MainWindow::setupTables()
 
     m_rawTable = createTable(this, {QString::fromUtf8("时间"), QString::fromUtf8("方向"),
                                     QString::fromUtf8("字节数"), QString::fromUtf8("原始数据")});
+}
+
+QWidget *MainWindow::createDoorTestTab(QWidget *parent)
+{
+    auto *tab = new QWidget(parent);
+    auto *layout = new QVBoxLayout(tab);
+
+    // 测试参数
+    auto *paramsGroup = new QGroupBox(QString::fromUtf8("测试参数"), tab);
+    auto *grid = new QGridLayout(paramsGroup);
+
+    m_testAddrCombo = new QComboBox(paramsGroup);
+    m_testAddrCombo->setEditable(true);
+    for (int addr = Protocol::VALID_ADDR_MIN; addr <= Protocol::VALID_ADDR_MAX; ++addr)
+        m_testAddrCombo->addItem(QString::fromUtf8("0x%1").arg(QString::number(addr, 16).toUpper()));
+    grid->addWidget(new QLabel(QString::fromUtf8("电梯地址："), paramsGroup), 0, 0);
+    grid->addWidget(m_testAddrCombo, 0, 1);
+
+    grid->addWidget(new QLabel(QString::fromUtf8("门机选择："), paramsGroup), 1, 0);
+    m_testDoorARadio = new QRadioButton(QString::fromUtf8("A门"), paramsGroup);
+    m_testDoorBRadio = new QRadioButton(QString::fromUtf8("B门"), paramsGroup);
+    m_testDoorARadio->setChecked(true);
+    auto *doorGroup = new QButtonGroup(paramsGroup);
+    doorGroup->addButton(m_testDoorARadio);
+    doorGroup->addButton(m_testDoorBRadio);
+    auto *doorLayout = new QHBoxLayout();
+    doorLayout->addWidget(m_testDoorARadio);
+    doorLayout->addWidget(m_testDoorBRadio);
+    doorLayout->addStretch(1);
+    grid->addLayout(doorLayout, 1, 1);
+
+    grid->addWidget(new QLabel(QString::fromUtf8("独占ID (1-15, 0=不使用)："), paramsGroup), 2, 0);
+    m_testExclusiveSpin = new QSpinBox(paramsGroup);
+    m_testExclusiveSpin->setRange(0, 15);
+    m_testExclusiveSpin->setValue(0);
+    grid->addWidget(m_testExclusiveSpin, 2, 1);
+
+    grid->addWidget(new QLabel(QString::fromUtf8("动作超时(秒)："), paramsGroup), 3, 0);
+    m_testTimeoutSpin = new QSpinBox(paramsGroup);
+    m_testTimeoutSpin->setRange(1, 120);
+    m_testTimeoutSpin->setValue(30);
+    grid->addWidget(m_testTimeoutSpin, 3, 1);
+
+    layout->addWidget(paramsGroup);
+
+    // 实时状态
+    auto *statusGroup = new QGroupBox(QString::fromUtf8("测试中实时状态"), tab);
+    auto *statusLayout = new QVBoxLayout(statusGroup);
+    m_testElevatorLabel = new QLabel(QString::fromUtf8("等待测试开始"), statusGroup);
+    statusLayout->addWidget(m_testElevatorLabel);
+    layout->addWidget(statusGroup);
+
+    // 测试控制
+    auto *ctrlGroup = new QGroupBox(QString::fromUtf8("测试控制"), tab);
+    auto *ctrlLayout = new QVBoxLayout(ctrlGroup);
+    auto *buttonLayout = new QHBoxLayout();
+    m_testStartButton = new QPushButton(QString::fromUtf8("开始测试"), ctrlGroup);
+    m_testStopButton = new QPushButton(QString::fromUtf8("停止测试"), ctrlGroup);
+    m_testStopButton->setEnabled(false);
+    buttonLayout->addWidget(m_testStartButton);
+    buttonLayout->addWidget(m_testStopButton);
+    ctrlLayout->addLayout(buttonLayout);
+    m_testStatusLabel = new QLabel(QString::fromUtf8("状态: 未开始"), ctrlGroup);
+    m_testCycleLabel = new QLabel(QString::fromUtf8("循环次数: 0"), ctrlGroup);
+    ctrlLayout->addWidget(m_testStatusLabel);
+    ctrlLayout->addWidget(m_testCycleLabel);
+    layout->addWidget(ctrlGroup);
+
+    layout->addWidget(new QLabel(QString::fromUtf8("测试日志："), tab));
+    m_testLog = new QTextEdit(tab);
+    m_testLog->setReadOnly(true);
+    m_testLog->setMaximumHeight(200);
+    layout->addWidget(m_testLog);
+
+    connect(m_testStartButton, &QPushButton::clicked, this, &MainWindow::startDoorTest);
+    connect(m_testStopButton, &QPushButton::clicked, this, &MainWindow::stopDoorTest);
+
+    return tab;
 }
 
 void MainWindow::showCommSettings()
@@ -337,6 +432,7 @@ void MainWindow::sendCommand()
 
 void MainWindow::appendRawLog(const QString &direction, const QByteArray &data)
 {
+    LogManager::instance().logRaw(direction, data);
     appendRow(m_rawTable,
               {QDateTime::currentDateTime().toString(QString::fromUtf8("yyyy-MM-dd HH:mm:ss.zzz")),
                direction, QString::number(data.size()), Protocol::toHex(data)},
@@ -359,6 +455,7 @@ void MainWindow::handleReceivedData(const QByteArray &data)
             if (Protocol::parseElevatorFrame(frame.raw, &elevator)) {
                 appendElevatorRow(elevator);
                 checkDoorAlert(elevator);
+                handleDoorTestFrame(elevator);
             }
         }
     }
@@ -366,6 +463,7 @@ void MainWindow::handleReceivedData(const QByteArray &data)
 
 void MainWindow::appendElevatorRow(const Protocol::ElevatorData &data)
 {
+    LogManager::instance().logElevator(data);
     appendRow(m_elevatorTable,
               {data.timestamp, data.addr, data.floor, data.moving, data.up, data.down,
                data.status, data.exclusive, data.doorAStatus, data.doorBStatus, data.rawData},
@@ -374,6 +472,7 @@ void MainWindow::appendElevatorRow(const Protocol::ElevatorData &data)
 
 void MainWindow::appendRobotRow(const Protocol::RobotData &data)
 {
+    LogManager::instance().logRobot(data);
     appendRow(m_robotTable,
               {data.timestamp, data.addr, data.selectedFloor, data.exclusiveReq,
                data.robotAddr, data.requestFlag,
@@ -397,17 +496,192 @@ void MainWindow::checkDoorAlert(const Protocol::ElevatorData &data)
     const bool bothOpen = data.doorAOpen && data.doorBOpen;
     if (bothOpen && !m_doorAlertActive.contains(data.addr)) {
         m_doorAlertActive.insert(data.addr);
-        appendAlertRow(data.timestamp, data.addr,
-                       QString::fromUtf8("电梯%1 A门和B门同时打开").arg(data.addr),
-                       data.rawData);
+        const QString message = QString::fromUtf8("电梯%1 A门和B门同时打开").arg(data.addr);
+        LogManager::instance().logAlert(data.timestamp, data.addr, message, data.rawData);
+        appendAlertRow(data.timestamp, data.addr, message, data.rawData);
     } else if (!bothOpen) {
         m_doorAlertActive.remove(data.addr);
     }
 }
 
+void MainWindow::logTestMessage(const QString &message)
+{
+    if (!m_testLog)
+        return;
+    const QString timestamp = QDateTime::currentDateTime().toString(
+        QString::fromUtf8("HH:mm:ss.zzz"));
+    m_testLog->append(QString::fromUtf8("[%1] %2").arg(timestamp, message));
+}
+
+void MainWindow::startDoorTest()
+{
+    if (!m_serial->isOpen()) {
+        QMessageBox::warning(this, QString::fromUtf8("警告"),
+                             QString::fromUtf8("请先打开串口"));
+        return;
+    }
+
+    const QString addrText = m_testAddrCombo->currentText().trimmed();
+    bool ok = false;
+    int addr = 0;
+    if (addrText.startsWith(QString::fromUtf8("0x"), Qt::CaseInsensitive))
+        addr = addrText.mid(2).toInt(&ok, 16);
+    else
+        addr = addrText.toInt(&ok, 10);
+
+    if (!ok || addr < Protocol::VALID_ADDR_MIN || addr > Protocol::VALID_ADDR_MAX) {
+        QMessageBox::warning(this, QString::fromUtf8("错误"),
+                             QString::fromUtf8("电梯地址格式错误，应为 0xA0~0xAF 之间的十六进制数"));
+        return;
+    }
+
+    if (m_testThread && m_testThread->isRunning())
+        stopDoorTest();
+
+    if (m_testThread) {
+        m_testThread->deleteLater();
+        m_testThread = nullptr;
+    }
+
+    const QChar doorType = m_testDoorARadio->isChecked() ? QLatin1Char('A') : QLatin1Char('B');
+    const int exclusiveId = m_testExclusiveSpin->value();
+    const int timeoutSec = m_testTimeoutSpin->value();
+
+    m_testThread = new DoorTestThread(static_cast<quint8>(addr), doorType,
+                                      exclusiveId, timeoutSec, this);
+    connect(m_testThread, &DoorTestThread::statusChanged,
+            this, &MainWindow::onTestStatus);
+    connect(m_testThread, &DoorTestThread::cycleChanged,
+            this, &MainWindow::onTestCycle);
+    connect(m_testThread, &DoorTestThread::testFinished,
+            this, &MainWindow::onTestFinished);
+    connect(m_testThread, &DoorTestThread::testError,
+            this, &MainWindow::onTestError);
+    connect(m_testThread, &DoorTestThread::waitRequest,
+            this, &MainWindow::onTestWaitRequest);
+    // 串口只在主线程使用，测试线程通过信号请求发送
+    connect(m_testThread, &DoorTestThread::txFrame, this, [this](const QByteArray &frame) {
+        if (!m_serial->isOpen())
+            return;
+        if (m_serial->sendData(frame))
+            appendRawLog(QString::fromUtf8("TX"), frame);
+    });
+
+    m_testStartButton->setEnabled(false);
+    m_testStopButton->setEnabled(true);
+    m_testLog->clear();
+    m_testCycleLabel->setText(QString::fromUtf8("循环次数: 0"));
+    m_testElevatorLabel->setText(QString::fromUtf8("等待电梯状态..."));
+    logTestMessage(QString::fromUtf8("开始测试: 地址 %1, 门机 %2, 独占ID %3, 超时 %4秒")
+                       .arg(addrText, QString(doorType),
+                            exclusiveId > 0 ? QString::number(exclusiveId)
+                                            : QString::fromUtf8("无"))
+                       .arg(timeoutSec));
+    m_testThread->start();
+}
+
+void MainWindow::stopDoorTest()
+{
+    if (m_testThread && m_testThread->isRunning()) {
+        m_testThread->stop();
+        m_testThread->wait(3000);
+    }
+
+    m_testStartButton->setEnabled(true);
+    m_testStopButton->setEnabled(false);
+    logTestMessage(QString::fromUtf8("测试已停止。"));
+    m_testStatusLabel->setText(QString::fromUtf8("状态: 已停止"));
+}
+
+void MainWindow::onTestStatus(const QString &message)
+{
+    m_testStatusLabel->setText(QString::fromUtf8("状态: %1").arg(message));
+    logTestMessage(message);
+}
+
+void MainWindow::onTestCycle(int cycle)
+{
+    m_testCycleLabel->setText(QString::fromUtf8("循环次数: %1").arg(cycle));
+}
+
+void MainWindow::onTestFinished()
+{
+    m_testStartButton->setEnabled(true);
+    m_testStopButton->setEnabled(false);
+    logTestMessage(QString::fromUtf8("测试正常结束。"));
+    m_testStatusLabel->setText(QString::fromUtf8("状态: 结束"));
+}
+
+void MainWindow::onTestError(const QString &message)
+{
+    QMessageBox::critical(this, QString::fromUtf8("测试错误"), message);
+    m_testStartButton->setEnabled(true);
+    m_testStopButton->setEnabled(false);
+    logTestMessage(QString::fromUtf8("错误: %1").arg(message));
+    m_testStatusLabel->setText(QString::fromUtf8("状态: 错误"));
+}
+
+void MainWindow::onTestWaitRequest(quint8 elevatorAddr, QChar doorType, bool doorOpen)
+{
+    Q_UNUSED(elevatorAddr)
+    Q_UNUSED(doorType)
+    logTestMessage(QString::fromUtf8("开始等待 %1，超时 %2秒")
+                       .arg(doorOpen ? QString::fromUtf8("开门")
+                                     : QString::fromUtf8("关门"))
+                       .arg(m_testTimeoutSpin->value()));
+}
+
+void MainWindow::handleDoorTestFrame(const Protocol::ElevatorData &data)
+{
+    if (!m_testThread || !m_testThread->isRunning())
+        return;
+
+    const QString expectedAddr = QString::fromUtf8("0x%1")
+                                     .arg(QString::number(m_testThread->elevatorAddr(), 16)
+                                              .toUpper()
+                                              .rightJustified(2, QLatin1Char('0')));
+    if (data.addr != expectedAddr)
+        return;
+
+    // 实时状态
+    const QString direction = data.up == QString::fromUtf8("是")
+                                  ? QString::fromUtf8("上行")
+                                  : (data.down == QString::fromUtf8("是")
+                                         ? QString::fromUtf8("下行")
+                                         : QString::fromUtf8("静止"));
+    m_testElevatorLabel->setText(
+        QString::fromUtf8("地址: %1 | 楼层: %2 | 移动: %3 | 方向: %4 | A门: %5 | B门: %6")
+            .arg(data.addr, data.floor, data.moving, direction,
+                 data.doorAStatus, data.doorBStatus));
+
+    const QString target = m_testThread->waitingTarget();
+    if (target.isEmpty())
+        return;
+
+    const bool isDoorA = (m_testThread->doorType() == QLatin1Char('A'));
+    bool achieved = false;
+    if (target == QString::fromUtf8("open"))
+        achieved = isDoorA ? data.doorAOpen : data.doorBOpen;
+    else
+        achieved = isDoorA ? data.doorAClose : data.doorBClose;
+
+    if (achieved) {
+        logTestMessage(QString::fromUtf8("收到匹配的到位信号 %1 来自 %2")
+                           .arg(target, data.addr));
+        m_testThread->notifyDoorState(true);
+    } else {
+        logTestMessage(QString::fromUtf8("收到帧 %1 但不匹配等待条件 %2 (A开:%3 A关:%4 B开:%5 B关:%6)")
+                           .arg(data.addr, target,
+                                data.doorAOpen ? QString::fromUtf8("是") : QString::fromUtf8("否"),
+                                data.doorAClose ? QString::fromUtf8("是") : QString::fromUtf8("否"),
+                                data.doorBOpen ? QString::fromUtf8("是") : QString::fromUtf8("否"),
+                                data.doorBClose ? QString::fromUtf8("是") : QString::fromUtf8("否")));
+    }
+}
+
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    // TODO: 停止测试线程
+    stopDoorTest();
     m_serial->close();
     QMainWindow::closeEvent(event);
 }
