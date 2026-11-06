@@ -1,0 +1,15 @@
+# 运行日志（不纳入版本管理）
+LoraLog/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.pyo
+
+# 虚拟环境
+.venv/
+venv/
+
+# 编辑器
+.idea/
+.vscode/
