@@ -7,8 +7,12 @@
 #include "comm/SerialComm.h"
 #include "protocol/Protocol.h"
 
+class QCheckBox;
+class QComboBox;
 class QLabel;
 class QPushButton;
+class QRadioButton;
+class QSpinBox;
 class QTabWidget;
 class QTableWidget;
 
@@ -30,6 +34,9 @@ protected:
 private slots:
     void showCommSettings();
     void toggleCommunication();
+    void sendCommand();
+    void updateSendParamVisibility();
+    void onExclusiveToggled(bool checked);
 
 private:
     void setupUi();
@@ -62,6 +69,17 @@ private:
     QTableWidget *m_robotTable;
     QTableWidget *m_alertTable;
     QTableWidget *m_rawTable;
+
+    // 发送指令面板
+    QComboBox *m_addrCombo;
+    QComboBox *m_cmdCombo;
+    QSpinBox *m_floorSpin;
+    QRadioButton *m_doorARadio;
+    QRadioButton *m_doorBRadio;
+    QCheckBox *m_exclusiveCheck;
+    QComboBox *m_exclusiveCombo;
+    QSpinBox *m_exclusiveAddrSpin;
+    QPushButton *m_sendButton;
 };
 
 #endif // MAINWINDOW_H
